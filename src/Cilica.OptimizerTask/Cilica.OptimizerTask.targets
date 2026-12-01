@@ -20,7 +20,7 @@
   </Target>
 
   <Target Name="_ResolveCilica">
-    <RemoveDuplicates Inputs="@(_CilicaInput -> '%(RootDir)%(Directory)');@(ReferencePath -> '%(RootDir)%(Directory)')">
+    <RemoveDuplicates Inputs="@(_CilicaAotInput -> '%(RootDir)%(Directory)');@(_CilicaInput -> '%(RootDir)%(Directory)');@(ReferencePath -> '%(RootDir)%(Directory)')">
       <Output TaskParameter="Filtered" ItemName="AsmRefPaths"/>
     </RemoveDuplicates>
 
@@ -50,7 +50,7 @@
 
   <!-- Specifying Inputs and Outputs will enable support for incremental builds. -->
   <Target Name="_DoRunCilica" AfterTargets="Compile" DependsOnTargets="_ResolveCilica"
-          Condition="'$(RunCilica)' == 'true' and '$(CilicaAllAssemblies)' != 'true' and ('$(PublishTrimmed)' != 'true' or '$(PublishAot)' == 'true')"
+          Condition="'$(RunCilica)' == 'true' and '$(CilicaAllAssemblies)' != 'true' and '$(PublishTrimmed)' != 'true' and '$(PublishAot)' != 'true'"
           Inputs="@(IntermediateAssembly)" Outputs="@(IntermediateAssembly -> '%(Identity).bak')">
     <Message Text="Cilica: optimizing %(IntermediateAssembly.FullPath)" Importance="high" />
     <Exec
@@ -95,6 +95,10 @@
     <ComputeManagedAssemblies Assemblies="@(_CilicaAotInput)">
       <Output TaskParameter="ManagedAssemblies" ItemName="_CilicaInput" />
     </ComputeManagedAssemblies>
+    <ItemGroup>
+      <_CilicaInput Remove="@(_CilicaInput)"
+                    Condition="'$(CilicaAllAssemblies)' != 'true' and '%(_CilicaInput.CilicaItemGroup)' != 'Assembly'" />
+    </ItemGroup>
   </Target>
 
   <Target Name="_PrepareCilicaAssemblies" DependsOnTargets="_ResolveCilica">
@@ -127,7 +131,7 @@
 
   <Target Name="_OptimizeCilicaAssemblies">
     <WriteLinesToFile File="$(_CilicaDirectory)inputs"
-                      Lines="@(_CilicaInput->'%(FullPath)');$(MSBuildAllProjects);$(MSBuildThisFileFullPath);$(CliOptimizerPath);$(_CilicaDirectory)options"
+                      Lines="@(_CilicaInput->'%(FullPath)');@(_CilicaAotInput->'%(FullPath)');$(MSBuildAllProjects);$(MSBuildThisFileFullPath);$(CliOptimizerPath);$(_CilicaDirectory)options"
                       Overwrite="true" WriteOnlyWhenDifferent="true" />
     <ItemGroup>
       <_CilicaWork Include="@(_CilicaAssembly->'$(MSBuildThisFileFullPath)')">
@@ -192,8 +196,8 @@
     </ItemGroup>
   </Target>
 
-  <Target Name="_RunCilicaAllAotAssemblies" AfterTargets="ComputeIlcCompileInputs"
-          Condition="'$(RunCilica)' == 'true' and '$(CilicaAllAssemblies)' == 'true' and '$(PublishAot)' == 'true'"
+  <Target Name="_RunCilicaAotAssemblies" AfterTargets="ComputeIlcCompileInputs"
+          Condition="'$(RunCilica)' == 'true' and '$(PublishAot)' == 'true'"
           DependsOnTargets="_CollectCilicaAotInputs;_PrepareCilicaAssemblies;_OptimizeCilicaAssemblies;_GetCilicaOutputs">
     <ItemGroup>
       <IlcCompileInput Remove="@(_CilicaReplacedInput)" />
